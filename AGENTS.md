@@ -7,3 +7,4 @@
 - `.github/workflows/ci.yml` のジョブ ID（`check`、`e2e`）は main のマージ条件なので変えない。
 - action を追加・変更したら `gh actions-lock` で `.github/workflows/actions.lock` を更新する。
 - 開ける人は Cloudflare Access（`terraform/`）で制限している。守られていない入口を作らないよう、`wrangler.jsonc` の `workers_dev` と `preview_urls` は `false` のままにする。
+- **`terraform apply` は、削除か作り直しがあると何も変えずに止まる。** 意図どおりなら、オーナーが `deploy.yml` を手動で実行し、`allow_destroy` にチェックを付ける。AI は `allow_destroy` を使わず、止まった理由と対象のリソースを本人に伝える。

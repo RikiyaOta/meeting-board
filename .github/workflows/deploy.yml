@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      allow_destroy:
+        description: 削除や作り直しを含む apply を許可する（オーナーだけが使う）
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -29,6 +34,7 @@ jobs:
           install_args: terraform
       - name: terraform apply
         env:
+          ALLOW_DESTROY: ${{ inputs.allow_destroy }}
           TF_IN_AUTOMATION: "1"
           AWS_ACCESS_KEY_ID: ${{ secrets.TFSTATE_R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.TFSTATE_R2_SECRET_ACCESS_KEY }}
@@ -38,7 +44,19 @@ jobs:
           TF_VAR_access_policy_id: ${{ vars.ACCESS_OWNER_POLICY_ID }}
         run: |
           terraform -chdir=terraform init -input=false -lockfile=readonly -no-color
-          terraform -chdir=terraform apply -auto-approve -input=false -no-color
+          plan="${RUNNER_TEMP}/tfplan"
+          terraform -chdir=terraform plan -input=false -no-color -out="${plan}"
+          terraform -chdir=terraform show -json "${plan}" > "${plan}.json"
+          # 作り直し（replace）も delete を含む
+          deletes="$(jq -r '.resource_changes[]? | select(.change.actions | index("delete")) | "- " + .address' "${plan}.json")"
+          rm -f "${plan}.json"
+          if [ -n "${deletes}" ] && [ "${ALLOW_DESTROY}" != "true" ]; then
+            echo "::error::削除か作り直しがあるので、apply せずに止めた"
+            printf '%s\n' "${deletes}"
+            printf '## apply せずに止めた\n\n次のリソースの削除か作り直しがある。何も変更していない。\n\n%s\n\n意図どおりなら、オーナーがこのワークフローを allow_destroy にチェックを付けて手動で実行する。\n' "${deletes}" >> "${GITHUB_STEP_SUMMARY}"
+            exit 1
+          fi
+          terraform -chdir=terraform apply -input=false -no-color "${plan}"
 
   deploy:
     needs: access
