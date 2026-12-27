@@ -13,7 +13,35 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # 開ける人をオーナーだけに制限する（terraform/main.tf）。これが失敗したら、ページもデプロイしない
+  access:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@v4.3.0
+        with:
+          # PR のコードが動くジョブとキャッシュを共有しない
+          cache: false
+          install_args: terraform
+      - name: terraform apply
+        env:
+          TF_IN_AUTOMATION: "1"
+          AWS_ACCESS_KEY_ID: ${{ secrets.TFSTATE_R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.TFSTATE_R2_SECRET_ACCESS_KEY }}
+          AWS_ENDPOINT_URL_S3: https://${{ vars.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
+          CLOUDFLARE_API_TOKEN: ${{ secrets.TERRAFORM_CLOUDFLARE_API_TOKEN }}
+          TF_VAR_account_id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          TF_VAR_access_policy_id: ${{ vars.ACCESS_OWNER_POLICY_ID }}
+        run: |
+          terraform -chdir=terraform init -input=false -lockfile=readonly -no-color
+          terraform -chdir=terraform apply -auto-approve -input=false -no-color
+
   deploy:
+    needs: access
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # 鍵は platform が Environment に書き込む。main のワークフローだけが使える
@@ -31,24 +59,19 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: pnpm exec wrangler deploy
 
-      # 独自ドメインで、いまビルドしたページと、外部への通信を止めるヘッダーが返ることを確かめる。
-      # 初回は証明書の発行を待つので、長めに再試行する
+      # ログインしていない人には、ページではなく Access のログイン画面へ移る応答が返ることを確かめる
       - name: 本番の確認
         env:
-          URL: https://meeting-board.rikiyaota.kyoto
+          URL: https://meeting-board.rikiyaota.kyoto/
         run: |
-          script="$(grep -oE '/assets/[^"]+\.js' dist/index.html)"
-          for _ in $(seq 40); do
-            if curl -fsS --max-time 15 -D headers.txt -o page.html "${URL}/" &&
-              grep -qF "${script}" page.html &&
-              grep -qi "^content-security-policy:.*connect-src 'none'" headers.txt; then
-              for asset in $(grep -oE '(src|href)="/[^"]+"' page.html | cut -d'"' -f2); do
-                curl -fsS --max-time 15 -o /dev/null "${URL}${asset}"
-              done
-              echo "本番の確認に成功"
+          for _ in $(seq 12); do
+            result="$(curl -sS --max-time 10 -o /dev/null -w '%{http_code} %{redirect_url}' "${URL}" || true)"
+            if [[ "${result}" =~ ^302\ https://[a-z0-9-]+\.cloudflareaccess\.com/ ]]; then
+              echo "Access で守られている"
               exit 0
             fi
+            echo "まだ期待どおりではない: ${result%%\?*}"
             sleep 10
           done
-          echo "::error::本番のページが期待どおりに返らない"
+          echo "::error::Access のログイン画面へ移らない"
           exit 1
