@@ -195,3 +195,17 @@ test("画面の幅が変わっても、担当者としめきりが読める幅�
     }
   }
 });
+
+test("Clipboard API が使えなくても、議事録をコピーできる", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read"]);
+  await page.addInitScript(() => {
+    navigator.clipboard.writeText = () => Promise.reject(new Error("許可されていない"));
+  });
+  await page.goto("/");
+  await page.getByLabel("会議名").fill("定例会議");
+  await view(page, "終了・議事録").click();
+  await page.getByRole("button", { name: "議事録をコピー" }).click();
+  await expect(page.getByText("コピーしました")).toBeVisible();
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied.trimEnd()).toBe((await page.getByLabel("議事録の本文").textContent())?.trimEnd());
+});
