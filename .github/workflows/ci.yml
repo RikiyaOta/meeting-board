@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# ジョブ ID の check と e2e は、main のマージ条件（platform の projects.yaml の required_status_checks）に使っている。
+# 名前が変わるとマージできなくなるので、ジョブに name を付けない
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@v4.3.0
+      - run: pnpm install --frozen-lockfile
+      - name: 型、リント、整形、単体テスト（議事録の形式）
+        run: pnpm check
+
+  # ビルドしたファイルを wrangler dev で配信し、PC とスマホの画面で会議を1回分進める。Cloudflare にはつながない
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@v4.3.0
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:e2e
+      - uses: actions/upload-artifact@v7.0.1
+        if: failure()
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
+
+  # actions.lock が、ワークフローの uses と食い違っていないかを確かめる
+  actions-lock:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: github/gh-actions-lock@verify/v0.5.1

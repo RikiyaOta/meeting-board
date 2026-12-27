@@ -1,0 +1,54 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # 鍵は platform が Environment に書き込む。main のワークフローだけが使える
+    environment: production
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@v4.3.0
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Cloudflare Workers へデプロイ
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.DEPLOY_CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: pnpm exec wrangler deploy
+
+      # 独自ドメインで、いまビルドしたページと、外部への通信を止めるヘッダーが返ることを確かめる。
+      # 初回は証明書の発行を待つので、長めに再試行する
+      - name: 本番の確認
+        env:
+          URL: https://meeting-board.rikiyaota.kyoto
+        run: |
+          script="$(grep -oE '/assets/[^"]+\.js' dist/index.html)"
+          for _ in $(seq 40); do
+            if curl -fsS --max-time 15 -D headers.txt -o page.html "${URL}/" &&
+              grep -qF "${script}" page.html &&
+              grep -qi "^content-security-policy:.*connect-src 'none'" headers.txt; then
+              for asset in $(grep -oE '(src|href)="/[^"]+"' page.html | cut -d'"' -f2); do
+                curl -fsS --max-time 15 -o /dev/null "${URL}${asset}"
+              done
+              echo "本番の確認に成功"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::本番のページが期待どおりに返らない"
+          exit 1
