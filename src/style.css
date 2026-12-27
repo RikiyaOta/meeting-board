@@ -362,6 +362,12 @@ footer {
   white-space: nowrap;
 }
 
+/* 数字ではなく「持ち時間なし」と出すとき */
+.board-clock.untimed {
+  font-size: 1.6rem;
+  letter-spacing: 0;
+}
+
 .board-buttons {
   display: flex;
   flex-wrap: wrap;
@@ -444,7 +450,8 @@ footer {
 .todo-sub {
   display: grid;
   gap: 0.5rem;
-  grid-template-columns: minmax(0, 1fr) minmax(9.5rem, 1fr);
+  /* 日付が収まる幅を取れないときは、縦に並べる */
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
   margin-top: 0.25rem;
 }
 
@@ -557,7 +564,7 @@ dialog h2 {
     gap: 0.75rem;
   }
 
-  .board-clock {
+  .board-clock:not(.untimed) {
     font-size: 3.4rem;
   }
 

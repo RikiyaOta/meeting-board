@@ -182,3 +182,16 @@ test("Enter で次の行へ移り、横にはみ出さない", async ({ page }) 
     expect(overflow, name).toBeLessThanOrEqual(0);
   }
 });
+
+test("画面の幅が変わっても、担当者としめきりが読める幅で出る", async ({ page, isMobile }) => {
+  await page.goto("/");
+  await view(page, "会議中").click();
+  await openPanel(page, "TODO");
+  for (const width of isMobile ? [320, 393] : [820, 1024, 1280, 1500, 1920]) {
+    await page.setViewportSize({ width, height: 768 });
+    for (const name of ["担当者", "しめきり"]) {
+      const box = await page.getByLabel(name).boundingBox();
+      expect(box?.width, `${width}px の${name}`).toBeGreaterThanOrEqual(150);
+    }
+  }
+});

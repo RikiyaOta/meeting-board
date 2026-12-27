@@ -65,7 +65,11 @@ export function During({ meeting, update, onEnd }: Props) {
           <p className="board-label" role="status">
             {timeUp ? "時間です" : remaining === null ? "" : "残り"}
           </p>
-          <p className="board-clock" role="timer" aria-label="残り時間">
+          <p
+            className={remaining === null ? "board-clock untimed" : "board-clock"}
+            role="timer"
+            aria-label="残り時間"
+          >
             {remaining === null ? "持ち時間なし" : formatRemaining(remaining)}
           </p>
         </div>
