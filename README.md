@@ -2,7 +2,7 @@
 
 チーム会議の進行と議事録づくりを助けるWebアプリ。
 
-https://meeting-board.rikiyaota.kyoto
+https://meeting-board.rikiyaota.kyoto （Cloudflare Access で、オーナーだけが開ける）
 
 - **会議前**：会議の情報、議題、持ち時間を入力する
 - **会議中**：今の議題と残り時間を大きく表示する。時間が来ると、緑から黄色に変わる（音は出ない）。メモ、決まったこと、TODO、決まらなかったこと、あとで話すことを書き込む
@@ -26,5 +26,6 @@ pnpm test:e2e   # ビルドしたものを wrangler dev で配信し、画面を
 ```
 
 - 議事録の形式は `src/minutes.ts` で作り、`tests/unit/minutes.test.ts` で確かめる。
-- main にマージすると、`.github/workflows/deploy.yml` が Cloudflare Workers（静的アセット）にデプロイする。
+- main にマージすると、`.github/workflows/deploy.yml` が Cloudflare Workers（静的アセット）にデプロイする。その前に `terraform/` を apply し、Cloudflare Access の設定を反映する。
+- 許可するメールアドレスは platform の共有ポリシー「オーナーのみ」で管理している。このリポジトリには書かない。
 - リポジトリ、デプロイ用の鍵、main の保護は [platform](https://github.com/RikiyaOta/platform) で管理している。

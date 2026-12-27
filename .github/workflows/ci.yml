@@ -23,6 +23,11 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: 型、リント、整形、単体テスト（議事録の形式）
         run: pnpm check
+      - name: Terraform の整形と検証（鍵は使わず、Cloudflare にもつながない）
+        run: |
+          terraform -chdir=terraform fmt -check -diff
+          terraform -chdir=terraform init -backend=false -input=false -lockfile=readonly
+          terraform -chdir=terraform validate
 
   # ビルドしたファイルを wrangler dev で配信し、PC とスマホの画面で会議を1回分進める。Cloudflare にはつながない
   e2e:
