@@ -1,0 +1,17 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "meeting-board",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    {
+      "pattern": "meeting-board.rikiyaota.kyoto",
+      "custom_domain": true
+    }
+  ],
+  // 静的ファイルだけを配信する。サーバー側のコードはない
+  "assets": {
+    "directory": "./dist"
+  }
+}
