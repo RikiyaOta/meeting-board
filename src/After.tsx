@@ -20,8 +20,9 @@ export function After({ meeting, update }: { meeting: Meeting; update: Update })
       await navigator.clipboard.writeText(minutes);
       setCopyState("copied");
     } catch {
+      // Clipboard API が許可されていないブラウザでは、本文を選択して古い方法でコピーする
       if (outputRef.current) window.getSelection()?.selectAllChildren(outputRef.current);
-      setCopyState("failed");
+      setCopyState(document.execCommand("copy") ? "copied" : "failed");
     }
   };
 
